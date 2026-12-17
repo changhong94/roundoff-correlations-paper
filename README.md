@@ -1,6 +1,6 @@
 # Predicting roundoff-induced correlations in invariant increments of Hamiltonian splitting methods
 
-**Hong Chang** · [Preprint](paper/manuscript.pdf) · [Supplement S1–S19](paper/supplement.pdf) · [Release v1.2](https://github.com/changhong94/roundoff-correlations-paper/tree/v1.2)
+**Hong Chang** · [Preprint](paper/manuscript.pdf) · [Supplement S1–S19](paper/supplement.pdf) · [Release v1.2.1](https://github.com/changhong94/roundoff-correlations-paper/tree/v1.2.1)
 
 This repository supplies the code, parameters and numerical records for reproducing the paper. The measured quantity is the sum of adjacent inner products of invariant increments divided by their total squared norm. Forecasts, calibration sets and observed trajectories have different roles. Preserve each seed's entire grid when resampling. Stored outputs include the reductions used by the analysis, rather than every state of every trajectory. The solvers generate the trajectories.
 
@@ -9,7 +9,7 @@ This repository supplies the code, parameters and numerical records for reproduc
 Use the supplied ZIP or clone the tag. Linux x86-64, Bash, GNU coreutils and CPython 3.10 are the reference platform. Run from the directory containing this README. No credentials or accelerator are needed to analyze the supplied data. Dependency installation needs network access unless packages are available locally.
 
 ~~~bash
-git clone --depth 1 --branch v1.2 https://github.com/changhong94/roundoff-correlations-paper.git
+git clone --depth 1 --branch v1.2.1 https://github.com/changhong94/roundoff-correlations-paper.git
 cd roundoff-correlations-paper
 # For a ZIP, start here after entering the extracted directory.
 bash reproduce_cpu.sh quick       # archived analyses
