@@ -1,0 +1,7 @@
+radial relative speed: true 1.252, merged before 1.25, after 1.254
+double replay gamma=1 mode=1 max discrepancy 8.576787e-15
+double replay gamma=1 mode=2 max discrepancy 7.562567e-15
+double replay gamma=16 mode=1 max discrepancy 3.696497e-15
+double replay gamma=16 mode=2 max discrepancy 4.577567e-15
+double replay gamma=64 mode=1 max discrepancy 4.885814e-15
+double replay gamma=64 mode=2 max discrepancy 5.782759e-15

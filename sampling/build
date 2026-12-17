@@ -1,0 +1,1 @@
+clang++ -O3 -ffp-contract=off -std=c++17 adaptive.cc -o adaptive

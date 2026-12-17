@@ -1,0 +1,5 @@
+set -eu
+for i in 0 1 2 3 4;do
+ (for m in ${4};do ./adaptive $i $1 $2 $m > "$3-$m-$i";done)&
+done
+wait

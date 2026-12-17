@@ -1,0 +1,19 @@
+model 0, jerk max 1.746e-09, torque 1.332e-15
+model 1, jerk max 4.372e-11, torque 1.388e-17
+model 2, jerk max 2.686e-09, torque 9.222e-16
+model 3, jerk max 9.803e-10, torque 2.034e-15
+model 4, jerk max 2.623e-10, torque 0
+model 4, jerk max 2.623e-10, torque 0
+model 4, jerk max 2.623e-10, torque 0
+model 0, jerk max 1.746e-09, torque 1.332e-15
+model 3, jerk max 9.803e-10, torque 2.034e-15
+model 2, jerk max 2.686e-09, torque 9.222e-16
+model 1, jerk max 4.372e-11, torque 1.388e-17
+model 4, jerk max 2.623e-10, torque 0
+  1201 gt0.csv
+  1201 gt1.csv
+  1201 gt2.csv
+  1201 gt3.csv
+  1201 gt4.csv
+   481 gt5.csv
+  6486 total
