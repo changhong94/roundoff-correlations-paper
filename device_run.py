@@ -6,7 +6,11 @@ from pathlib import Path
 import statistics
 
 
-def commands(device):
+def commands(device,rank16_only=False):
+    if device not in ('cuda','npu'):
+        raise ValueError(device)
+    if rank16_only:
+        return f'"$BASEPY" "$M/native_transfer.py" {device} 16 42000 equal split merged'
     if device == 'cuda':
         return """for spec in "64 30 1024" "128 12 512" "256 12 512" "512 4 256"; do
     "$BASEPY" "$O/scale_split.py" cuda32 $spec
@@ -24,7 +28,10 @@ for n in 16 32; do "$BASEPY" "$M/native_transfer.py" npu "$n" 42000; done"""
     raise ValueError(device)
 
 
-def references(root, device):
+def references(root, device, rank16_only=False):
+    if rank16_only:
+        return [root/'matrix/results/native'/f'{device}_16_42000_{arm}.csv'
+                for arm in ('equal','split','merged')]
     masks = {'cuda': ['largekick_cuda32_*.csv'],
              'npu': ['largekick_fp32_*.csv', 'composition_*.csv']}[device]
     files = list((root/'matrix/results/native').glob(device+'_*.csv'))
@@ -35,12 +42,12 @@ def references(root, device):
     return sorted(files)
 
 
-def compare_device(root, fresh, device):
+def compare_device(root, fresh, device, rank16_only=False):
     """Compare each recorded field and summarize the long-window arm ratios."""
     values={}
     report=[]
     keys={'seed','step','n','steps','a','b','method'}
-    refs=references(root,device)
+    refs=references(root,device,rank16_only)
     if {p.name for p in fresh.glob('*.csv')} != {p.name for p in refs}:
         raise ValueError('Unexpected or missing device CSV files')
     for p in refs:
@@ -78,7 +85,7 @@ def compare_device(root, fresh, device):
     return f'{len(refs)} fresh files; rank 16, 100000 steps: {ratios}'
 
 
-def hardware(device,root,out,run,env):
+def hardware(device,root,out,run,env,rank16_only=False):
 
     env.update(O=str(root/'orbits'),M=str(root/'matrix'))
     run('"$BASEPY" reproduce.py verify',root,'device')
@@ -91,5 +98,5 @@ def hardware(device,root,out,run,env):
     dest.mkdir()
     for p in (root/'matrix').glob('init*.npz'):
         (dest/p.name).symlink_to(p)
-    run('sha256sum -c "$M/results/native/inputs.sha256"\n'+commands(device),dest,'device')
-    return compare_device(root,dest,device)
+    run('sha256sum -c "$M/results/native/inputs.sha256"\n'+commands(device,rank16_only),dest,'device')
+    return compare_device(root,dest,device,rank16_only)

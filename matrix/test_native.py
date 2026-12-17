@@ -27,7 +27,7 @@ class Native(unittest.TestCase):
             k = r['device'],r['rank'],r['step'],r['arm'],r['field']
             self.assertNotIn(k,keyed)
             keyed[k] = float(r['ratio'])
-        self.assertEqual(len(keyed), (2*5+5*2)*3*4)
+        self.assertEqual(len(keyed), (3*5+4*2)*3*4)
         for device,ranks in [('cuda',[16,32,64,128]),('npu',[16,32]),('cpu',[16])]:
             for rank in ranks:
                 def table(dev,arm):

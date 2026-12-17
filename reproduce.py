@@ -15,7 +15,7 @@ python3 - <<'END'
 import csv, math
 for a,b in zip(csv.reader(open('original.csv')),csv.reader(open('results/native/summary.csv')),strict=True):
     for x,y in zip(a,b,strict=True):
-        if x != y and not math.isclose(float(x),float(y),rel_tol=1e-8,abs_tol=1e-11):
+        if x != y and not math.isclose(float(x),float(y),rel_tol=1e-8,abs_tol=0.0):
             raise ValueError((x,y))
 END""",
     "particles": """bash reproduce.sh

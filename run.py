@@ -46,7 +46,7 @@ def setup():
     if sys.version_info[:2] != (3,10):
         raise RuntimeError("Use CPython 3.10, e.g. PYTHON=python3.10 bash reproduce_cpu.sh")
     tools = ['bash','sha256sum','cmp']
-    if args.mode == 'full':
+    if args.mode in ('standard','full'):
         tools += ['g++','clang++','awk','sed']
     missing = [t for t in tools if not shutil.which(t)]
     if missing:
@@ -54,7 +54,7 @@ def setup():
     if os.environ.get('PYTHONOPTIMIZE') or not __debug__:
         raise RuntimeError('Turn off Python optimization to enable all assertions')
     run('"$BASEPY" reproduce.py verify', ROOT, 'setup')
-    if args.mode == 'full':
+    if args.mode in ('standard','full'):
         # Avoid silently substituting a wheel with a different BLAS for the
         # reference Ubuntu build. Keep this search local to child processes.
         system = Path('/usr/bin/python3')
@@ -69,7 +69,7 @@ def setup():
         def valid(path):
             return path.exists() and subprocess.call([path,'-c',probe],env=ENV,
                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)==0
-        if (label=='analysis' and args.mode=='full' and system.exists()
+        if (label=='analysis' and args.mode in ('standard','full') and system.exists()
             and (lib/'libblas.so.3.10.0').is_file() and valid(system)):
             python=system
         elif valid(Path(sys.executable)):
@@ -114,6 +114,38 @@ def check_pairs(pairs):
     return ', '.join(f'{v} {k}' for k,v in counts.items())
 
 
+def check_cpu(fresh,orig,end,out):
+    # Keep fresh trajectories even if a different BLAS causes disagreement.
+    data=out/'cpu-matrix'
+    shutil.copytree(fresh/'results/native',data)
+    shutil.copyfile(fresh/'gauss.csv',data/'gauss.csv')
+    pairs=[]
+    for arm in ('equal','split','merged'):
+        name=f'cpu_16_42000_{arm}.csv'
+        ref=orig/'results/native'/name
+        if end==16384:
+            lines=ref.read_bytes().splitlines(keepends=True)
+            ref=fresh/name
+            ref.write_bytes(b''.join(lines[:65]))
+        pairs.append((data/name,ref))
+    detail=check_pairs(pairs)
+    with (orig/'results/native/summary.csv').open() as stream:
+        expected={(r['step'],r['arm']):r for r in csv.DictReader(stream)
+                  if r['device']=='cpu' and r['field']=='g2' and int(r['step'])<=end}
+    ratios={}
+    with (data/'gauss.csv').open() as stream:
+        for r in csv.DictReader(stream):
+            old=expected.pop((r['step'],r['arm']))
+            for key in ('mean','ratio','rlo','rhi'):
+                if not math.isclose(float(r[key]),float(old[key]),rel_tol=1e-8):
+                    raise ValueError('CPU summary mismatch: '+str(r))
+            if int(r['step'])==end:
+                ratios[r['arm']]=float(r['ratio'])
+    if expected or len(ratios)!=3:
+        raise ValueError('Incomplete CPU summary')
+    return f"{detail}, {end} steps, split {ratios['split']:.6f}, merged {ratios['merged']:.6f}"
+
+
 def full(key):
     folder=key.split('-')[0]
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
@@ -121,14 +153,16 @@ def full(key):
         orig=ROOT/folder
         shutil.copytree(orig,d)
         def cmd(script,where=d):
-            run(script,where,'full-'+key,ENV['ANALYSIS'])
+            run(script,where,args.mode+'-'+key,ENV['ANALYSIS'])
         def check(files,where=d):
             return check_pairs((where/n,orig/n) for n in files)
         if key=='matrix':
             fresh=d/'new'
             (fresh/'results/native').mkdir(parents=True)
-            cmd('python3 ../native_cpu.py ../init16_42000.npz',fresh)
-            return check(['results/native/cpu_16_42000_'+a+'.csv' for a in ['equal','split','merged']],fresh)
+            end = 100000 if args.mode=='full' else 16384
+            cmd(f'python3 ../native_cpu.py ../init16_42000.npz {end}',fresh)
+            cmd(f'python3 ../gauss_report.py results/native {end} > gauss.csv',fresh)
+            return check_cpu(fresh,orig,end,OUT)
         if key=='particles':
             cmd('bash reproduce.sh recompute')
             new=next(p for p in d.glob('replay.*') if p.is_dir())
@@ -251,19 +285,25 @@ def report():
                   if l.startswith('model name')),cpu)
     data=dict(mode=args.mode,status=result,started_utc=stamp,cpu=cpu,python=platform.python_version(),
               elapsed_seconds=elapsed(),jobs=args.jobs,tasks=rows)
-    if args.mode=='full':
+    if args.mode=='hardware':
+        data['device']=args.device
+        data['rank16_only']=args.rank16_only
+    if args.mode in ('standard','full'):
+        data['bfss_steps']=100000 if args.mode=='full' else 16384
         data['scope']='CPU trajectory checks plus archived reductions. No fresh accelerator runs.'
     (OUT/'report.json').write_text(json.dumps(data,indent=2)+'\n')
     body=''.join('<tr>'+''.join('<td>'+html.escape(str(r[k]))+'</td>' for k in
                 ('task','status','seconds','detail'))+'</tr>' for r in rows)
     scope={'quick':'Stored data and exact checks only. No accelerator required.',
-           'full':'CPU reruns plus archived analyses. GPU and NPU records were analyzed, not regenerated. Time columns are excluded from equality checks.',
+           'standard':'CPU through 16,384 BFSS steps. Longer BFSS and device records use archived analyses.',
+           'full':'CPU through 100,000 BFSS steps plus archived analyses. GPU and NPU records were analyzed, not regenerated. Time columns are excluded from equality checks.',
            'hardware':'Fresh '+str(args.device)+' device outputs. See device log for details.'}[args.mode]
     (OUT/'report.html').write_text(f"""<!doctype html><meta charset=utf-8><title>Reproduction report</title>
 <style>body{{max-width:1050px;margin:3em auto;font:16px/1.6 system-ui;color:#123447}}td,th{{text-align:left;padding:8px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}}h1{{color:#12685e}}</style>
 <h1>{args.mode} · {result}</h1><p>{stamp} · {html.escape(cpu)} · Python {platform.python_version()}</p>
 <p>Elapsed {data['elapsed_seconds']} s. Concurrent tasks overlap.</p><p>{scope}</p>
 <p>{' · '.join(f'<a href="plots/{p.name}">{p.stem}</a>' for p in sorted((OUT/'plots').glob('*.png')))}</p>
+{'<p><a href="cpu-matrix/gauss.csv">Fresh CPU ratios and paired intervals</a></p>' if (OUT/'cpu-matrix/gauss.csv').exists() else ''}
 <table><tr><th>Task</th><th>Result</th><th>Seconds</th><th>Check</th></tr>{body}</table>""")
     print(result,OUT/'report.html',flush=True)
     return int(result!='PASS')
@@ -271,11 +311,14 @@ def report():
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=['quick','full','hardware'],default='full',nargs='?')
+    parser.add_argument('mode',choices=['quick','standard','full','hardware'],default='full',nargs='?')
     parser.add_argument('--device',choices=['cuda','npu'])
+    parser.add_argument('--rank16-only',action='store_true',help='Hardware mode: only the three 100,000-step comparisons')
     parser.add_argument('--jobs',type=int,default=4)
     parser.add_argument('--output',type=Path)
     args=parser.parse_args()
+    if args.rank16_only and args.mode!='hardware':
+        parser.error('--rank16-only requires hardware mode')
     if args.jobs<1 or (args.mode=='hardware')!=bool(args.device):
         parser.error('Use --jobs >= 1 and supply --device only for hardware mode')
     stamp=datetime.now(timezone.utc).isoformat()
@@ -290,16 +333,16 @@ if __name__=='__main__':
     if args.mode=='hardware':
         from device_run import hardware
         ENV.pop("PYTHONNOUSERSITE",None)
-        record('device-'+args.device,lambda:hardware(args.device,ROOT,OUT,run,ENV))
+        record('device-'+args.device,lambda:hardware(args.device,ROOT,OUT,run,ENV,args.rank16_only))
     else:
         ENV.update(CUDA_VISIBLE_DEVICES='',ASCEND_RT_VISIBLE_DEVICES='')
         if record('setup',setup):
             def task(spec):
                 mode,key=spec.split('-' ,1)
-                record(spec,lambda:(full if mode=='full' else quick)(key))
+                record(spec,lambda:(quick if mode=='quick' else full)(key))
             jobs=[]
-            if args.mode=='full':
-                jobs=['full-'+s for s in 'orbits risk particles sampling matrix risk-s19 charges transfer kepler'.split()]
+            if args.mode in ('standard','full'):
+                jobs=[args.mode+'-'+s for s in 'orbits risk particles sampling matrix risk-s19 charges transfer kepler'.split()]
             jobs+=['quick-'+s for s in 'orbits risk sampling particles matrix kepler charges transfer kernel'.split()]
             with ThreadPoolExecutor(max_workers=args.jobs) as pool:
                 list(pool.map(task,jobs))

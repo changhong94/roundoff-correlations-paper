@@ -1,6 +1,6 @@
 # Predicting roundoff-induced correlations in invariant increments of Hamiltonian splitting methods
 
-**Hong Chang** · [Preprint](paper/manuscript.pdf) · [Supplement S1–S19](paper/supplement.pdf) · [Release v1.1](https://github.com/changhong94/roundoff-correlations-paper/tree/v1.1)
+**Hong Chang** · [Preprint](paper/manuscript.pdf) · [Supplement S1–S19](paper/supplement.pdf) · [Release v1.2](https://github.com/changhong94/roundoff-correlations-paper/tree/v1.2)
 
 This repository supplies the code, parameters and numerical records for reproducing the paper. The measured quantity is the sum of adjacent inner products of invariant increments divided by their total squared norm. Forecasts, calibration sets and observed trajectories have different roles. Preserve each seed's entire grid when resampling. Stored outputs include the reductions used by the analysis, rather than every state of every trajectory. The solvers generate the trajectories.
 
@@ -9,23 +9,25 @@ This repository supplies the code, parameters and numerical records for reproduc
 Use the supplied ZIP or clone the tag. Linux x86-64, Bash, GNU coreutils and CPython 3.10 are the reference platform. Run from the directory containing this README. No credentials or accelerator are needed to analyze the supplied data. Dependency installation needs network access unless packages are available locally.
 
 ~~~bash
-git clone --depth 1 --branch v1.1 https://github.com/changhong94/roundoff-correlations-paper.git
+git clone --depth 1 --branch v1.2 https://github.com/changhong94/roundoff-correlations-paper.git
 cd roundoff-correlations-paper
 # For a ZIP, start here after entering the extracted directory.
-bash reproduce_cpu.sh                 # full CPU run including quick checks
-# Alternatives
-bash reproduce_cpu.sh quick           # archived data and statistical analyses
-python3 run.py hardware --device cuda # in the CUDA environment described below
-python3 run.py hardware --device npu  # in the Ascend environment described below
+bash reproduce_cpu.sh quick       # archived analyses
+bash reproduce_cpu.sh standard    # CPU, BFSS through 16,384 steps
+bash reproduce_cpu.sh full        # CPU, BFSS through 100,000 steps (default)
+# Hardware mode in a matching vendor environment. Choose one.
+python3 run.py hardware --device cuda --rank16-only
+python3 run.py hardware --device npu --rank16-only
 ~~~
 
-### What the three modes check
+### What the four modes check
 
-* **Quick** verifies the manifest, runs nine analysis groups, checks the phase kernel, replays statistical summaries and recreates the three paper plots. This mode uses archived simulation records.
-* **Full** additionally regenerates nine groups of CPU experiments including the two sampling cohorts, the independent S19 controls and three rank-16 BFSS arms (32 initial states, 16,384 steps each). It starts from supplied inputs and uses archived accelerator records for device-specific analyses. The fresh CPU checks and archived analyses run independently. Historical timings are excluded from numerical comparisons.
-* **Hardware** regenerates device records on one selected backend. Use the appropriate vendor environment below. There is no CPU fallback. The driver checks 117 CUDA files or 28 Ascend files and writes device-data and comparison.json. Long trajectories may diverge across platforms. Inspect field differences and arm ratios before interpreting a failed numerical comparison. The device comparator was tested on archived files. The new wrappers have not been validated end to end on accelerators.
+* **Quick** verifies the manifest, runs nine analysis groups, checks the phase kernel, replays statistical summaries and recreates three paper figures from archived data.
+* **Standard** adds nine CPU groups including both sampling cohorts, independent S19 controls and three rank-16 BFSS arms. It compares the first two CPU checkpoints (4,096 and 16,384) with the corresponding rows of the longer records.
+* **Full** runs the same checks and continues the BFSS calculation through 32,768, 65,536 and 100,000 steps. Both CPU modes start from the supplied inputs and save the fresh records and paired intervals in cpu-matrix. The fresh rank-16 Gauss ratios use only CPU trajectories. The physical-error analysis uses the archived CUDA binary64 reference. Device-specific experiments and the larger ranks use stored records in CPU modes.
+* **Hardware** with --rank16-only runs all three native single-precision arms on the selected device and compares five checkpoints per seed against the archives. Omit that flag for the broader suite (117 files for CUDA or 28 for Ascend). Outputs include device-data and comparison.json. There is no CPU fallback. Different hardware, libraries and operation order can lead to divergent long trajectories. Inspect the field differences and ratios before interpreting a numerical failure. The rank-16 path was exercised on both devices. The broader suite's comparator was tested on archived files.
 
-CPU modes require CPython 3.10 with venv and pip. Full also uses g++, clang++, awk and sed. The driver reuses matching packages or creates isolated environments in .repro-env (NumPy 1.21.5 for analysis, NumPy 2.2.6 and Matplotlib 3.10.9 for plots). Use PYTHON=python3.10 bash reproduce_cpu.sh to choose the interpreter. BLAS implementations can affect BFSS results. The reference CPU run used Ubuntu NumPy 1.21.5 with the distribution reference BLAS. For a reference installation on Ubuntu 22.04, install python3-numpy, libblas3, python3-venv, python3-pip, g++ and clang from the distribution. Full mode prefers /usr/bin/python3 for analysis when the matching distribution NumPy and reference BLAS 3.10.0 are available. It puts the reference BLAS directory first in the child library path. Otherwise, a pip wheel may use a different BLAS. In a one-seed check of the equal arm at step 4096, the wheel gave g2 = 4.32465e-7 versus 4.37201e-7 in the reference environment. Use the reference environment for strict replay.
+CPU modes require CPython 3.10 with venv and pip. Standard and full also use g++, clang++, awk and sed. The driver reuses matching packages or creates isolated environments in .repro-env (NumPy 1.21.5 for analysis, NumPy 2.2.6 and Matplotlib 3.10.9 for plots). Use PYTHON=python3.10 bash reproduce_cpu.sh to choose the interpreter. BLAS implementations can affect BFSS results. The reference CPU run used Ubuntu NumPy 1.21.5 with the distribution reference BLAS. For a reference installation on Ubuntu 22.04, install python3-numpy, libblas3, python3-venv, python3-pip, g++ and clang from the distribution. Standard and full prefer /usr/bin/python3 for analysis when the matching distribution NumPy and reference BLAS 3.10.0 are available. The driver puts the reference BLAS directory first in the child library path. Otherwise, a pip wheel may use a different BLAS. In a one-seed check of the equal arm at step 4096, the wheel gave g2 = 4.32465e-7 versus 4.37201e-7 in the reference environment. Use the reference environment for strict replay.
 
 Each run writes logs, report.html and report.json under runs in a new directory. Use bash reproduce_cpu.sh full --jobs 2 --output runs/my-run to limit concurrent groups. Individual experiments can start additional workers. An unsuccessful check returns a nonzero exit status. The driver first compares file bytes. For numeric CSV comparisons the relative tolerance is 1e-8 with zero absolute tolerance. Text, binary and internal script checks may be stricter. Image hashes are reported separately because fonts and rendering libraries can change PNG bytes.
 
@@ -63,7 +65,7 @@ The two environments separate the original statistical routines from the newer p
 |§8, S8–S9|[transfer](transfer/README.md) · forecasts.csv, cal.csv, test.csv|score.py covers the four transferred systems, error contrasts, readout variants and sign calibration. verify.cpp and verify.py provide additional checks.|
 |§9, S10–S12|[sampling](sampling/README.md) · initial panel and follow/|score.py, follow/compare.py and follow/certificate.py evaluate forecasts and coverage. budget.py uses recorded timings. A visit covers one midpoint and one setting. Static is cheaper.|
 |§9, Table 7, S14–S19|[risk](risk/README.md) · history.npz, params, pred-*, obs-*, decomp.npy, transfer/, s19/|train.py estimates slopes. analyze.py and transfer/check.py evaluate original and changed splits. Mechanisms are decomposed in mechanism.py. stress.py refits and holds out systems. amortize.py uses timing inputs. s19/check.py compares numerator corrections with normalization fixed. Direct-fit MSE times one million is 769.90 and 848.38.|
-|§9 and S13|[orbits](orbits) and [matrix](matrix)|paper/matrix.csv, paper/repeat.csv and results/orbits/methods.csv cover small-window controls in orbits. In matrix, native_stats.py computes paired ratios in results/native/summary.csv. At rank 16, step 100000 and field g2 the split/equal ratios round to 0.497 for CUDA and 0.491 for Ascend.|
+|§9 and S13|[orbits](orbits) and [matrix](matrix)|paper/matrix.csv, paper/repeat.csv and results/orbits/methods.csv cover small-window controls in orbits. In matrix, native_stats.py computes paired ratios in results/native/summary.csv. At rank 16, step 100000 and field g2 the split/equal ratios round to 0.495 for CPU, 0.497 for CUDA and 0.491 for Ascend.|
 
 The supplement gives model equations, seed schedules, bootstraps, stopping rules and timing protocols. For the five-system experiments, the order is chain, rotors, ring, field and softened Kepler. A grid contains six step sizes and five splits. File rows sharing the same seed are paired. A held-out test is separate from an exploratory analysis of the same records. Older labels in methods notes identify experimental cohorts. The PDFs in paper/ define the reported results.
 
@@ -114,6 +116,12 @@ Compare new files to orbits/results/orbits and the universal subdirectory to orb
 do python3 "$s.py" || exit 1; done)
 ~~~
 
+### Rank-16 analysis and rank-512 timing
+
+For the CPU-only Gauss reduction run `python3 matrix/gauss_report.py matrix/results/native 100000` from the repository root. For each checkpoint, average squared Frobenius displacements from the stored initial charge across seeds 42000–42031 within each arm, then divide by the equal-arm average. Use 20,000 paired bootstrap draws over seeds. The extension beyond 16,384 CPU steps followed inspection of the accelerator results. CPU prediction-error cells are blank because the separate accelerator calibration panel has no CPU counterpart.
+
+The [recorded timings](matrix/costs.json) cover the three rank-16 arms together, excluding environment setup. They also include a separate rank-512 probe. Run `python3 matrix/step_cost.py cpu` with the reference BLAS or replace cpu by cuda or npu on the corresponding host. The probe uses a synthetic Hermitian state and zero velocity. It measures one equal-split trajectory after warm-up, without diagnostic readout. Projected times for 100,000 steps multiply the median step time by 100,000. Multiplying again by 96 models three sets of 32 serial trajectories. These projections exclude parallel speedup, resource contention and performance changes over time. The paper's actual rank-512 science experiment spans 256 steps.
+
 ### Matrix hardware controls
 
 For new hardware runs, use separate environments and an empty output directory per platform. Use one visible accelerator per process. The recorded NVIDIA environment was RTX 4080 SUPER, PyTorch 2.6.0+cu124 and NumPy 1.26.4. Ascend used 910B2, CANN 9.1.0, Python 3.11, PyTorch 2.10.0+cpu and torch_npu 2.10.0.post4. Disable TF32/HF32 as in the code. The stored native inputs are projected on CPU before FP32 conversion. Retain the input files for cross-platform comparisons. Values from new device runs need not be bitwise identical to earlier runs.
@@ -127,7 +135,7 @@ for f in "$M"/init*.npz; do ln -s "$f" .; done
 sha256sum -c "$M/results/native/inputs.sha256"
 # CPU only
 mkdir -p results/native
-python3 "$M/native_cpu.py" init16_42000.npz
+python3 "$M/native_cpu.py" init16_42000.npz 100000
 # CUDA only
 for spec in "64 30 1024" "128 12 512" "256 12 512" "512 4 256"
 do python3 "$R/scale_split.py" cuda32 $spec; done

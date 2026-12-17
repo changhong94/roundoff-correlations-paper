@@ -27,7 +27,7 @@ def stat(x,y=None,family=1):
 
 def compare(dev,n):
     count = 32 if n==16 else 16
-    times = LONG if n==16 and dev!='cpu' else SHORT
+    times = LONG if n==16 else SHORT
     ref = read('cuda',n,42000,'ref',LONG if n==16 else SHORT,count)
     base = read(dev,n,42000,'equal',times,count)
     for arm in ARMS:
@@ -36,7 +36,7 @@ def compare(dev,n):
             row = [dev,n,arm,t]
             x = data[j]['g2']
             err = ['']*3
-            if t==100000:
+            if t==100000 and dev!='cpu':
                 a = rates(dev,arm)*t
                 err = [a.mean()/x.mean()-1,*ci(a[draw(16)].mean(1)/x[draw(32)].mean(1)-1)]
             yield row+['g2',*stat(x),*stat(x,base[j]['g2']),*err]

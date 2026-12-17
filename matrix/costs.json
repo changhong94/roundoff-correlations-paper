@@ -1,0 +1,83 @@
+{
+  "N16": {
+    "cpu": {
+      "arm_seconds": {
+        "equal": 484.79,
+        "split": 490.618,
+        "merged": 488.651
+      },
+      "sum_seconds": 1464.059
+    },
+    "gpu": {
+      "arm_seconds": {
+        "equal": 10.98,
+        "split": 10.91,
+        "merged": 10.66
+      },
+      "sum_seconds": 32.55
+    },
+    "npu": {
+      "arm_seconds": {
+        "equal": 71.86,
+        "split": 70.64,
+        "merged": 68.26
+      },
+      "sum_seconds": 210.76
+    },
+    "protocol": "Seconds per arm for 32 seeds at rank 16, 100000 steps, including readout and file writes. CPU pool setup and Python startup excluded. i7-9700 (8 workers), RTX 4080 SUPER and Ascend 910B2 (one device each)."
+  },
+  "N512": {
+    "cpu": {
+      "device": "cpu",
+      "label": "CPU NumPy 1.21.5",
+      "rank": 512,
+      "batch": 1,
+      "block": 1,
+      "ms_per_step": [
+        34083.94385967404,
+        34240.65124988556,
+        34058.956352993846
+      ],
+      "median_ms": 34083.94385967404
+    },
+    "gpu": {
+      "device": "cuda",
+      "label": "NVIDIA GeForce RTX 4080 SUPER torch 2.6.0+cu124",
+      "rank": 512,
+      "batch": 1,
+      "block": 256,
+      "ms_per_step": [
+        7.456333593836462,
+        7.486506171517249,
+        7.514494937822747,
+        7.528337304393062,
+        7.543229101429461,
+        7.560726515293936,
+        7.574061199193238,
+        7.573915594548453,
+        7.56748515595973
+      ],
+      "median_ms": 7.543229101429461
+    },
+    "npu": {
+      "device": "npu",
+      "label": "Ascend910B2 torch 2.10.0+cpu",
+      "rank": 512,
+      "batch": 1,
+      "block": 256,
+      "ms_per_step": [
+        3.2556499409110984,
+        3.251906320656417,
+        3.2647253519826336,
+        3.243611984544259,
+        3.2590410110060475,
+        3.24972067210183,
+        3.2557826798438327,
+        3.2699899484214257,
+        3.269986824307125
+      ],
+      "median_ms": 3.2557826798438327
+    },
+    "protocol": "Single trajectory, synthetic initial state, equal split. Step timing only. See step_cost.py. No long simulation at this rank."
+  }
+}
