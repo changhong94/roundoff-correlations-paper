@@ -1,6 +1,6 @@
 # Predicting roundoff-induced correlations in invariant increments of Hamiltonian splitting methods
 
-**Hong Chang** · [Preprint](paper/manuscript.pdf) · [Supplement S1–S19](paper/supplement.pdf) · [Release v1.0](https://github.com/changhong94/roundoff-correlations-paper/tree/v1.0)
+**Hong Chang** · [Preprint](paper/manuscript.pdf) · [Supplement S1–S19](paper/supplement.pdf) · [Release v1.1](https://github.com/changhong94/roundoff-correlations-paper/tree/v1.1)
 
 This repository supplies the code, parameters and numerical records for reproducing the paper. The measured quantity is the sum of adjacent inner products of invariant increments divided by their total squared norm. Forecasts, calibration sets and observed trajectories have different roles. Preserve each seed's entire grid when resampling. Stored outputs include the reductions used by the analysis, rather than every state of every trajectory. The solvers generate the trajectories.
 
@@ -9,9 +9,29 @@ This repository supplies the code, parameters and numerical records for reproduc
 Use the supplied ZIP or clone the tag. Linux x86-64, Bash, GNU coreutils and CPython 3.10 are the reference platform. Run from the directory containing this README. No credentials or accelerator are needed to analyze the supplied data. Dependency installation needs network access unless packages are available locally.
 
 ~~~bash
-git clone --depth 1 --branch v1.0 https://github.com/changhong94/roundoff-correlations-paper.git
+git clone --depth 1 --branch v1.1 https://github.com/changhong94/roundoff-correlations-paper.git
 cd roundoff-correlations-paper
 # For a ZIP, start here after entering the extracted directory.
+bash reproduce_cpu.sh                 # full CPU run including quick checks
+# Alternatives
+bash reproduce_cpu.sh quick           # archived data and statistical analyses
+python3 run.py hardware --device cuda # in the CUDA environment described below
+python3 run.py hardware --device npu  # in the Ascend environment described below
+~~~
+
+### What the three modes check
+
+* **Quick** verifies the manifest, runs nine analysis groups, checks the phase kernel, replays statistical summaries and recreates the three paper plots. This mode uses archived simulation records.
+* **Full** additionally regenerates nine groups of CPU experiments including the two sampling cohorts, the independent S19 controls and three rank-16 BFSS arms (32 initial states, 16,384 steps each). It starts from supplied inputs and uses archived accelerator records for device-specific analyses. The fresh CPU checks and archived analyses run independently. Historical timings are excluded from numerical comparisons.
+* **Hardware** regenerates device records on one selected backend. Use the appropriate vendor environment below. There is no CPU fallback. The driver checks 117 CUDA files or 28 Ascend files and writes device-data and comparison.json. Long trajectories may diverge across platforms. Inspect field differences and arm ratios before interpreting a failed numerical comparison. The device comparator was tested on archived files. The new wrappers have not been validated end to end on accelerators.
+
+CPU modes require CPython 3.10 with venv and pip. Full also uses g++, clang++, awk and sed. The driver reuses matching packages or creates isolated environments in .repro-env (NumPy 1.21.5 for analysis, NumPy 2.2.6 and Matplotlib 3.10.9 for plots). Use PYTHON=python3.10 bash reproduce_cpu.sh to choose the interpreter. BLAS implementations can affect BFSS results. The reference CPU run used Ubuntu NumPy 1.21.5 with the distribution reference BLAS. For a reference installation on Ubuntu 22.04, install python3-numpy, libblas3, python3-venv, python3-pip, g++ and clang from the distribution. Full mode prefers /usr/bin/python3 for analysis when the matching distribution NumPy and reference BLAS 3.10.0 are available. It puts the reference BLAS directory first in the child library path. Otherwise, a pip wheel may use a different BLAS. In a one-seed check of the equal arm at step 4096, the wheel gave g2 = 4.32465e-7 versus 4.37201e-7 in the reference environment. Use the reference environment for strict replay.
+
+Each run writes logs, report.html and report.json under runs in a new directory. Use bash reproduce_cpu.sh full --jobs 2 --output runs/my-run to limit concurrent groups. Individual experiments can start additional workers. An unsuccessful check returns a nonzero exit status. The driver first compares file bytes. For numeric CSV comparisons the relative tolerance is 1e-8 with zero absolute tolerance. Text, binary and internal script checks may be stricter. Image hashes are reported separately because fonts and rendering libraries can change PNG bytes.
+
+### Optional manual analysis
+
+~~~bash
 python3 reproduce.py verify
 python3 -m venv .analysis
 source .analysis/bin/activate

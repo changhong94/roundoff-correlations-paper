@@ -95,6 +95,11 @@ def main():
         for path in images:
             if not (dest / path).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
                 raise ValueError(path)
+        if os.environ.get("PAPER_PLOTS"):
+            out = Path(os.environ["PAPER_PLOTS"])
+            out.mkdir()
+            for path in images:
+                shutil.copyfile(dest / path, out / path.name)
         print("Verified 15 CSV files and regenerated three plots.")
 if __name__ == "__main__":
     main()
